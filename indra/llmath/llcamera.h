@@ -45,6 +45,7 @@ constexpr F32 MAX_FAR_CLIP      = 512.0f;
 
 constexpr F32 MIN_ASPECT_RATIO  = 0.02f;
 constexpr F32 MIN_NEAR_PLANE    = 0.1f;
+constexpr F32 MIN_NEAR_PLANE_OVERRIDE = 0.01f;
 constexpr F32 MIN_FAR_PLANE     = 0.2f;
 
 // Min/Max FOV values for square views. Call getMin/MaxView to get extremes based on current aspect ratio.
@@ -156,6 +157,7 @@ public:
     void setViewHeightInPixels(S32 height);
     void setAspect(F32 new_aspect);
     void setNear(F32 new_near);
+    void setNearOverride(F32 new_near);
     void setFar(F32 new_far);
 
     F32 getView() const                         { return mView; }               // vertical FOV in radians
@@ -222,6 +224,5 @@ protected:
 
 
 #endif
-
 
 

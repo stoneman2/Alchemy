@@ -112,6 +112,159 @@ static bool isDisableCameraConstraints()
     return sDisableCameraConstraints;
 }
 
+static LLQuaternion getMouselookBaseAgentRotation()
+{
+    LLQuaternion agent_rot = gAgent.getFrameAgent().getQuaternion();
+    if (isAgentAvatarValid() && gAgentAvatarp->getParent())
+    {
+        LLViewerObject* parent_object = (LLViewerObject*)gAgentAvatarp->getParent();
+        LLViewerObject* root_object = (LLViewerObject*)gAgentAvatarp->getRoot();
+        if (!root_object || !root_object->flagCameraDecoupled())
+        {
+            agent_rot *= parent_object->getRenderRotation();
+        }
+    }
+    return agent_rot;
+}
+
+static LLJoint* getEmbodiedMouselookAnchorJoint()
+{
+    if (!isAgentAvatarValid())
+    {
+        return nullptr;
+    }
+
+    static LLCachedControl<S32> anchor_joint(gSavedSettings, "AlchemyEmbodiedMouselookAnchor", 0);
+    if ((S32)anchor_joint == 1)
+    {
+        LLJoint* skull_joint = gAgentAvatarp->mSkullp ? gAgentAvatarp->mSkullp : gAgentAvatarp->getJoint("mSkull");
+        if (skull_joint)
+        {
+            return skull_joint;
+        }
+    }
+
+    return gAgentAvatarp->mHeadp ? gAgentAvatarp->mHeadp : gAgentAvatarp->getJoint("mHead");
+}
+
+static bool getEmbodiedMouselookPosition(LLVector3& position_agent)
+{
+    static LLCachedControl<bool> use_embodied_mouselook(gSavedSettings, "AlchemyEmbodiedMouselook", false);
+    if (!use_embodied_mouselook)
+    {
+        return false;
+    }
+
+    LLJoint* anchor_joint = getEmbodiedMouselookAnchorJoint();
+    if (!anchor_joint)
+    {
+        return false;
+    }
+
+    static LLCachedControl<F32> offset_forward(gSavedSettings, "AlchemyEmbodiedMouselookOffsetForward", 0.08f);
+    static LLCachedControl<F32> offset_left(gSavedSettings, "AlchemyEmbodiedMouselookOffsetLeft", 0.f);
+    static LLCachedControl<F32> offset_up(gSavedSettings, "AlchemyEmbodiedMouselookOffsetUp", 0.05f);
+
+    LLQuaternion anchor_rot = anchor_joint->getWorldRotation();
+    if (!anchor_rot.isFinite())
+    {
+        return false;
+    }
+
+    LLVector3 local_offset((F32)offset_forward, (F32)offset_left, (F32)offset_up);
+    position_agent = anchor_joint->getWorldPosition() + (local_offset * anchor_rot);
+    return position_agent.isFinite();
+}
+
+static LLJoint* getMouselookHeadAngleJoint()
+{
+    if (!isAgentAvatarValid())
+    {
+        return nullptr;
+    }
+
+    if (gAgentAvatarp->mHeadp)
+    {
+        return gAgentAvatarp->mHeadp;
+    }
+    if (gAgentAvatarp->mNeckp)
+    {
+        return gAgentAvatarp->mNeckp;
+    }
+    if (LLJoint* head_joint = gAgentAvatarp->getJoint("mHead"))
+    {
+        return head_joint;
+    }
+    return gAgentAvatarp->getJoint("mNeck");
+}
+
+static LLQuaternion getMouselookHeadAngleInfluence(const LLQuaternion& base_rot)
+{
+    static LLCachedControl<bool> use_head_angles(gSavedSettings, "AlchemyMouselookHeadAngles", false);
+    if (!use_head_angles || !base_rot.isFinite())
+    {
+        return LLQuaternion::DEFAULT;
+    }
+
+    LLJoint* head_joint = getMouselookHeadAngleJoint();
+    if (!head_joint)
+    {
+        return LLQuaternion::DEFAULT;
+    }
+
+    static LLCachedControl<bool> exact_mode(gSavedSettings, "AlchemyMouselookHeadAngleExact", false);
+    static LLCachedControl<F32> influence_setting(gSavedSettings, "AlchemyMouselookHeadAngleInfluence", 0.5f);
+    const F32 influence = exact_mode ? 1.f : llclamp((F32)influence_setting, 0.f, 1.f);
+    if (influence <= 0.f)
+    {
+        return LLQuaternion::DEFAULT;
+    }
+
+    LLQuaternion joint_rot = head_joint->getWorldRotation();
+    if (!joint_rot.isFinite())
+    {
+        return LLQuaternion::DEFAULT;
+    }
+
+    LLQuaternion delta = joint_rot * ~base_rot;
+    delta.normalize();
+    if (!delta.isFinite())
+    {
+        return LLQuaternion::DEFAULT;
+    }
+
+    F32 roll = 0.f;
+    F32 pitch = 0.f;
+    F32 yaw = 0.f;
+    delta.getEulerAngles(&roll, &pitch, &yaw);
+
+    static LLCachedControl<F32> roll_clamp(gSavedSettings, "AlchemyMouselookHeadAngleRollClamp", 10.f);
+    static LLCachedControl<F32> pitch_clamp(gSavedSettings, "AlchemyMouselookHeadAnglePitchClamp", 30.f);
+    static LLCachedControl<F32> yaw_clamp(gSavedSettings, "AlchemyMouselookHeadAngleYawClamp", 30.f);
+    const F32 roll_limit = llclamp((F32)roll_clamp, 0.f, 180.f) * DEG_TO_RAD;
+    const F32 pitch_limit = llclamp((F32)pitch_clamp, 0.f, 180.f) * DEG_TO_RAD;
+    const F32 yaw_limit = llclamp((F32)yaw_clamp, 0.f, 180.f) * DEG_TO_RAD;
+
+    roll = llclamp(roll, -roll_limit, roll_limit);
+    pitch = llclamp(pitch, -pitch_limit, pitch_limit);
+    yaw = llclamp(yaw, -yaw_limit, yaw_limit);
+
+    LLQuaternion clamped_delta;
+    clamped_delta.setEulerAngles(roll, pitch, yaw);
+    if (!clamped_delta.isFinite())
+    {
+        return LLQuaternion::DEFAULT;
+    }
+
+    return nlerp(influence, LLQuaternion::DEFAULT, clamped_delta);
+}
+
+static LLQuaternion getMouselookAgentRotation()
+{
+    LLQuaternion base_rot = getMouselookBaseAgentRotation();
+    return getMouselookHeadAngleInfluence(base_rot) * base_rot;
+}
+
 // The agent instance.
 LLAgentCamera gAgentCamera;
 
@@ -1555,11 +1708,18 @@ void LLAgentCamera::updateCamera()
     }
     gAgent.setLastPositionGlobal(global_pos);
 
-    if (LLVOAvatar::sVisibleInFirstPerson && isAgentAvatarValid() && !gAgentAvatarp->isSitting() && cameraMouselook())
+    static LLCachedControl<bool> useRealisticMouselook(gSavedSettings, "AlchemyRealisticMouselook", false);
+    const bool mouselook_avatar_correction = isAgentAvatarValid() && (!gAgentAvatarp->isSitting() || useRealisticMouselook);
+    if (LLVOAvatar::sVisibleInFirstPerson && mouselook_avatar_correction && cameraMouselook())
     {
         LLVector3 head_pos = gAgentAvatarp->mHeadp->getWorldPosition() +
             LLVector3(0.08f, 0.f, 0.05f) * gAgentAvatarp->mHeadp->getWorldRotation() +
             LLVector3(0.1f, 0.f, 0.f) * gAgentAvatarp->mPelvisp->getWorldRotation();
+        LLVector3 embodied_pos;
+        if (getEmbodiedMouselookPosition(embodied_pos))
+        {
+            head_pos = embodied_pos;
+        }
         LLVector3 diff = position_agent - head_pos;
         diff *= ~gAgentAvatarp->mRoot->getWorldRotation();
 
@@ -1584,25 +1744,9 @@ void LLAgentCamera::updateCamera()
             diff.mV[VZ] = 0.f;
         }
 #endif
-        static LLCachedControl<bool> useRealisticMouselook(gSavedSettings, "AlchemyRealisticMouselook", false);
         if (useRealisticMouselook)
         {
-            auto frame_agent = gAgent.getFrameAgent();
-            LLQuaternion agent_rot(frame_agent.getQuaternion());
-            auto avatarp_parent = (LLViewerObject*)gAgentAvatarp->getParent();
-            if(avatarp_parent)
-            {
-                auto avatarp_root = (LLViewerObject*)gAgentAvatarp->getRoot();
-                if(avatarp_root)
-                {
-                    auto decoupled = avatarp_root->flagCameraDecoupled();
-                    if(decoupled)
-                    {
-                        agent_rot *= avatarp_parent->getRenderRotation();
-                    }
-
-                }
-            }
+            LLQuaternion agent_rot = getMouselookAgentRotation();
 
             LLViewerCamera::getInstance()->updateCameraLocation(head_pos,
                                                                mCameraUpVector,
@@ -1639,6 +1783,26 @@ void LLAgentCamera::updateCamera()
 
         torso_joint->setScale(torso_scale);
         chest_joint->setScale(chest_scale);
+    }
+
+    static LLCachedControl<bool> useMouselookCameraOffset(gSavedSettings, "AlchemyMouselookCameraOffset", false);
+    if (useMouselookCameraOffset && LLVOAvatar::sVisibleInFirstPerson && isAgentAvatarValid() && cameraMouselook())
+    {
+        static LLCachedControl<F32> cameraOffsetForward(gSavedSettings, "AlchemyMouselookCameraOffsetForward", 0.04f);
+        static LLCachedControl<F32> cameraOffsetLeft(gSavedSettings, "AlchemyMouselookCameraOffsetLeft", 0.f);
+        static LLCachedControl<F32> cameraOffsetUp(gSavedSettings, "AlchemyMouselookCameraOffsetUp", 0.f);
+
+        LLViewerCamera* camera = LLViewerCamera::getInstance();
+        const LLVector3 camera_offset = camera->getAtAxis() * (F32)cameraOffsetForward +
+                                        camera->getLeftAxis() * (F32)cameraOffsetLeft +
+                                        camera->getUpAxis() * (F32)cameraOffsetUp;
+
+        if (!camera_offset.isExactlyZero())
+        {
+            camera->updateCameraLocation(camera->getOrigin() + camera_offset,
+                                         mCameraUpVector,
+                                         camera->getPointOfInterest() + camera_offset);
+        }
     }
 
     //     We have do this at the very end to make sure it takes all previous calculations into
@@ -1698,15 +1862,7 @@ LLVector3d LLAgentCamera::calcFocusPositionTargetGlobal()
     else if (mCameraMode == CAMERA_MODE_MOUSELOOK)
     {
         LLVector3d at_axis(1.0, 0.0, 0.0);
-        LLQuaternion agent_rot = gAgent.getFrameAgent().getQuaternion();
-        if (isAgentAvatarValid() && gAgentAvatarp->getParent())
-        {
-            LLViewerObject* root_object = (LLViewerObject*)gAgentAvatarp->getRoot();
-            if (!root_object->flagCameraDecoupled())
-            {
-                agent_rot *= ((LLViewerObject*)(gAgentAvatarp->getParent()))->getRenderRotation();
-            }
-        }
+        LLQuaternion agent_rot = getMouselookAgentRotation();
         at_axis = at_axis * agent_rot;
         mFocusTargetGlobal = calcCameraPositionTargetGlobal() + at_axis;
         return mFocusTargetGlobal;
@@ -1911,6 +2067,12 @@ LLVector3d LLAgentCamera::calcCameraPositionTargetGlobal(bool *hit_limit)
             camera_position_global = gAgent.getPosGlobalFromAgent(gAgentAvatarp->getRenderPosition());//frame_center_global;
             head_offset = head_offset * gAgentAvatarp->getRenderRotation();
             camera_position_global = camera_position_global + head_offset;
+        }
+
+        LLVector3 embodied_position_agent;
+        if (getEmbodiedMouselookPosition(embodied_position_agent))
+        {
+            camera_position_global = gAgent.getPosGlobalFromAgent(embodied_position_agent);
         }
     }
     else if (mCameraMode == CAMERA_MODE_THIRD_PERSON && mFocusOnAvatar)

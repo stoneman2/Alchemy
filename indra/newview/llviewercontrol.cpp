@@ -120,10 +120,25 @@ extern bool gDebugGL;
 ////////////////////////////////////////////////////////////////////////////
 // Listeners
 
+static void refreshMouselookAttachmentVisibility()
+{
+    if (isAgentAvatarValid())
+    {
+        gAgentAvatarp->updateAttachmentVisibility(gAgentCamera.getCameraMode());
+    }
+}
+
 static bool handleRenderAvatarMouselookChanged(const LLSD& newvalue)
 {
     LLVOAvatar::sVisibleInFirstPerson = newvalue.asBoolean();
+    refreshMouselookAttachmentVisibility();
     return true;
+}
+
+static void handleMouselookAntiClipChanged(const LLSD&)
+{
+    LLViewerJoystick::getInstance()->setCameraNeedsUpdate(true);
+    refreshMouselookAttachmentVisibility();
 }
 
 static bool handleRenderFarClipChanged(const LLSD& newvalue)
@@ -969,6 +984,25 @@ void settings_setup_listeners()
 {
     LL_PROFILE_ZONE_SCOPED;
     setting_setup_signal_listener(gSavedSettings, "FirstPersonAvatarVisible", handleRenderAvatarMouselookChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyEmbodiedMouselook", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyEmbodiedMouselookAnchor", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyEmbodiedMouselookOffsetForward", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyEmbodiedMouselookOffsetLeft", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyEmbodiedMouselookOffsetUp", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookHeadAngles", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookHeadAngleInfluence", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookHeadAngleExact", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookHeadAngleRollClamp", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookHeadAnglePitchClamp", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookHeadAngleYawClamp", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookAntiClip", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookAntiClipStrength", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookNearClip", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookCameraOffset", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookCameraOffsetForward", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookCameraOffsetLeft", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookCameraOffsetUp", handleMouselookAntiClipChanged);
+    setting_setup_signal_listener(gSavedSettings, "AlchemyMouselookHideNeckAttachments", handleMouselookAntiClipChanged);
     setting_setup_signal_listener(gSavedSettings, "NumpadControl", handleNumpadControlChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderFarClip", handleRenderFarClipChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderTerrainScale", handleTerrainScaleChanged);

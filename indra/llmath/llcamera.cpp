@@ -139,6 +139,12 @@ void LLCamera::setNear(F32 near_plane)
     calculateFrustumPlanes();
 }
 
+void LLCamera::setNearOverride(F32 near_plane)
+{
+    mNearPlane = llclamp(near_plane, MIN_NEAR_PLANE_OVERRIDE, MAX_NEAR_PLANE);
+    calculateFrustumPlanes();
+}
+
 
 void LLCamera::setFar(F32 far_plane)
 {

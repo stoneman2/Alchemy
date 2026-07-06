@@ -226,7 +226,9 @@ void display_update_camera()
         final_far = llmax(32.f, final_far / (LLViewerTexture::sDesiredDiscardBias - 1.f));
     }
     LLViewerCamera::getInstance()->setFar(final_far);
-    LLVOAvatar::sRenderDistance = llclamp(final_far, 16.f, 256.f);
+    static LLCachedControl<F32> avatar_render_distance(gSavedSettings, "RenderAvatarRenderDistance", 256.f);
+    F32 max_avatar_render_distance = llclamp((F32)avatar_render_distance, 16.f, 256.f);
+    LLVOAvatar::sRenderDistance = llclamp(llmin(final_far, max_avatar_render_distance), 16.f, 256.f);
     gViewerWindow->setup3DRender();
 
     if (!gCubeSnapshot)
@@ -666,8 +668,31 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
     LLAppViewer::instance()->pingMainloopTimeout("Display:Camera");
     if (LLViewerCamera::instanceExists())
     {
-        LLViewerCamera::getInstance()->setZoomParameters(zoom_factor, subfield);
-        LLViewerCamera::getInstance()->setNear(MIN_NEAR_PLANE);
+        LLViewerCamera* camera = LLViewerCamera::getInstance();
+        camera->setZoomParameters(zoom_factor, subfield);
+
+        F32 near_clip = MIN_NEAR_PLANE;
+        static LLCachedControl<bool> use_mouselook_anti_clip(gSavedSettings, "AlchemyMouselookAntiClip", false);
+        if (use_mouselook_anti_clip &&
+            isAgentAvatarValid() &&
+            LLVOAvatar::sVisibleInFirstPerson &&
+            gAgentCamera.cameraMouselook())
+        {
+            static LLCachedControl<F32> anti_clip_strength(gSavedSettings, "AlchemyMouselookAntiClipStrength", 1.f);
+            static LLCachedControl<F32> mouselook_near_clip(gSavedSettings, "AlchemyMouselookNearClip", 0.03f);
+            const F32 strength = llmax((F32)anti_clip_strength, 0.f);
+            const F32 configured_near_clip = llclamp((F32)mouselook_near_clip, MIN_NEAR_PLANE_OVERRIDE, MIN_NEAR_PLANE);
+            near_clip += (configured_near_clip - near_clip) * strength;
+        }
+
+        if (near_clip < MIN_NEAR_PLANE)
+        {
+            camera->setNearOverride(near_clip);
+        }
+        else
+        {
+            camera->setNear(MIN_NEAR_PLANE);
+        }
     }
 
     //////////////////////////
