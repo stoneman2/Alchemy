@@ -9,6 +9,24 @@
  name="move_panel"
  top="1"
  width="517">
+  <scroll_container
+   follows="all"
+   height="435"
+   layout="topleft"
+   left="0"
+   name="mouselook_scroll"
+   reserve_scroll_corner="false"
+   top="0"
+   width="517">
+   <panel
+    border="false"
+    follows="left|top|right"
+    height="660"
+    layout="topleft"
+    left="0"
+    name="mouselook_content"
+    top="0"
+    width="500">
   <text
    follows="left|top"
    type="string"
@@ -122,6 +140,416 @@
      value="2"/>
   </combo_box>
   <text
+   follows="left|top"
+   type="string"
+   length="1"
+   height="15"
+   layout="topleft"
+   left="75"
+   name="anti_clip_lbl"
+   top_pad="10"
+   width="160"
+   wrap="true">
+    Anti-clipping:
+  </text>
+  <check_box
+   control_name="AlchemyMouselookAntiClip"
+   follows="left|top"
+   height="20"
+   label="Anti clipping"
+   layout="topleft"
+   left_delta="5"
+   name="alchemy_mouselook_anti_clip"
+   tool_tip="Reduces self avatar clipping while in mouselook."
+   top_pad="0"
+   width="170" />
+  <check_box
+   control_name="AlchemyMouselookHideNeckAttachments"
+   enabled_control="AlchemyMouselookAntiClip"
+   follows="left|top"
+   height="20"
+   label="Hide neck attachments"
+   layout="topleft"
+   left_pad="8"
+   name="mouselook_hide_neck_attachments"
+   tool_tip="Hides neck attachments while anti clipping is active in mouselook."
+   top_delta="0"
+   width="180" />
+  <text
+   enabled_control="AlchemyMouselookAntiClip"
+   type="string"
+   length="1"
+   follows="left|top"
+   height="15"
+   layout="topleft"
+   left="78"
+   name="anti_clip_strength_lbl"
+   top_pad="5"
+   width="170"
+   wrap="true">
+    Strength:
+  </text>
+  <slider
+   control_name="AlchemyMouselookAntiClipStrength"
+   enabled_control="AlchemyMouselookAntiClip"
+   follows="left|top"
+   height="15"
+   increment="0.05"
+   layout="topleft"
+   left_pad="0"
+   max_val="5"
+   min_val="0"
+   name="anti_clip_strength"
+   show_text="false"
+   top_delta="0"
+   width="115" />
+  <spinner
+   control_name="AlchemyMouselookAntiClipStrength"
+   decimal_digits="2"
+   enabled_control="AlchemyMouselookAntiClip"
+   follows="left|top"
+   height="20"
+   increment="0.05"
+   label=""
+   label_width="0"
+   layout="topleft"
+   left_pad="3"
+   max_val="1000000"
+   min_val="0"
+   name="anti_clip_strength_spinner"
+   top_delta="-2"
+   width="62" />
+  <text
+   type="string"
+   length="1"
+   follows="left|top"
+   height="15"
+   layout="topleft"
+   left="78"
+   name="anti_clip_near_lbl"
+   top_pad="5"
+   width="170"
+   wrap="true">
+    Near clip:
+  </text>
+  <slider
+   control_name="AlchemyMouselookNearClip"
+   enabled_control="AlchemyMouselookAntiClip"
+   follows="left|top"
+   height="15"
+   increment="0.005"
+   layout="topleft"
+   left_pad="0"
+   max_val="0.1"
+   min_val="0.01"
+   name="mouselook_near_clip"
+   show_text="false"
+   top_delta="0"
+   width="115" />
+  <spinner
+   control_name="AlchemyMouselookNearClip"
+   decimal_digits="3"
+   enabled_control="AlchemyMouselookAntiClip"
+   follows="left|top"
+   height="20"
+   increment="0.005"
+   label=""
+   label_width="0"
+   layout="topleft"
+   left_pad="3"
+   max_val="0.1"
+   min_val="0.01"
+   name="mouselook_near_clip_spinner"
+   top_delta="-2"
+   width="50" />
+  <text
+   type="string"
+   length="1"
+   follows="left|top"
+   height="15"
+   layout="topleft"
+   left="78"
+   name="camera_offsets_lbl"
+   top_pad="5"
+   width="170"
+   wrap="true">
+    Camera offsets:
+  </text>
+  <check_box
+   control_name="AlchemyMouselookCameraOffset"
+   follows="left|top"
+   height="20"
+   label="Apply camera offsets"
+   layout="topleft"
+   left_delta="5"
+   name="mouselook_camera_offsets"
+   tool_tip="Applies configurable camera offsets while in mouselook."
+   top_pad="0"
+   width="180" />
+  <spinner
+   control_name="AlchemyMouselookCameraOffsetForward"
+   decimal_digits="3"
+   enabled_control="AlchemyMouselookCameraOffset"
+   follows="left|top"
+   height="20"
+   increment="0.005"
+   label="Forward"
+   label_width="52"
+   layout="topleft"
+   left="78"
+   max_val="0.12"
+   min_val="-0.12"
+   name="mouselook_camera_forward_offset_spinner"
+   top_pad="0"
+   width="105" />
+  <spinner
+   control_name="AlchemyMouselookCameraOffsetLeft"
+   decimal_digits="3"
+   enabled_control="AlchemyMouselookCameraOffset"
+   follows="left|top"
+   height="20"
+   increment="0.005"
+   label="Side"
+   label_width="34"
+   layout="topleft"
+   left_pad="5"
+   max_val="0.12"
+   min_val="-0.12"
+   name="mouselook_camera_side_offset_spinner"
+   top_delta="0"
+   width="88" />
+  <spinner
+   control_name="AlchemyMouselookCameraOffsetUp"
+   decimal_digits="3"
+   enabled_control="AlchemyMouselookCameraOffset"
+   follows="left|top"
+   height="20"
+   increment="0.005"
+   label="Vertical"
+   label_width="50"
+   layout="topleft"
+   left_pad="5"
+   max_val="0.12"
+   min_val="-0.12"
+   name="mouselook_camera_vertical_offset_spinner"
+   top_delta="0"
+   width="105" />
+  <text
+   type="string"
+   length="1"
+   follows="left|top"
+   height="15"
+   layout="topleft"
+   left="75"
+   name="embodied_mouselook_lbl"
+   top_pad="10"
+   width="180"
+   wrap="true">
+    Embodied mouselook:
+  </text>
+  <check_box
+   control_name="AlchemyEmbodiedMouselook"
+   follows="left|top"
+   height="20"
+   label="Use avatar head position"
+   layout="topleft"
+   left_delta="5"
+   name="embodied_mouselook"
+   top_pad="0"
+   width="190" />
+  <combo_box
+   control_name="AlchemyEmbodiedMouselookAnchor"
+   enabled_control="AlchemyEmbodiedMouselook"
+   height="23"
+   layout="topleft"
+   left_pad="8"
+   name="embodied_mouselook_anchor"
+   top_delta="-2"
+   width="105">
+    <combo_box.item
+     label="Head"
+     name="0"
+     value="0"/>
+    <combo_box.item
+     label="Skull"
+     name="1"
+     value="1"/>
+  </combo_box>
+  <spinner
+   control_name="AlchemyEmbodiedMouselookOffsetForward"
+   decimal_digits="3"
+   enabled_control="AlchemyEmbodiedMouselook"
+   follows="left|top"
+   height="20"
+   increment="0.005"
+   label="Forward"
+   label_width="52"
+   layout="topleft"
+   left="78"
+   max_val="0.25"
+   min_val="-0.25"
+   name="embodied_mouselook_forward_offset_spinner"
+   top_pad="3"
+   width="105" />
+  <spinner
+   control_name="AlchemyEmbodiedMouselookOffsetLeft"
+   decimal_digits="3"
+   enabled_control="AlchemyEmbodiedMouselook"
+   follows="left|top"
+   height="20"
+   increment="0.005"
+   label="Side"
+   label_width="34"
+   layout="topleft"
+   left_pad="5"
+   max_val="0.25"
+   min_val="-0.25"
+   name="embodied_mouselook_side_offset_spinner"
+   top_delta="0"
+   width="88" />
+  <spinner
+   control_name="AlchemyEmbodiedMouselookOffsetUp"
+   decimal_digits="3"
+   enabled_control="AlchemyEmbodiedMouselook"
+   follows="left|top"
+   height="20"
+   increment="0.005"
+   label="Vertical"
+   label_width="50"
+   layout="topleft"
+   left_pad="5"
+   max_val="0.25"
+   min_val="-0.25"
+   name="embodied_mouselook_vertical_offset_spinner"
+   top_delta="0"
+   width="105" />
+  <text
+   type="string"
+   length="1"
+   follows="left|top"
+   height="15"
+   layout="topleft"
+   left="75"
+   name="head_angles_lbl"
+   top_pad="10"
+   width="180"
+   wrap="true">
+    Head angles:
+  </text>
+  <check_box
+   control_name="AlchemyMouselookHeadAngles"
+   follows="left|top"
+   height="20"
+   label="Use animated head rotation"
+   layout="topleft"
+   left_delta="5"
+   name="mouselook_head_angles"
+   top_pad="0"
+   width="200" />
+  <check_box
+   control_name="AlchemyMouselookHeadAngleExact"
+   enabled_control="AlchemyMouselookHeadAngles"
+   follows="left|top"
+   height="20"
+   label="Exact"
+   layout="topleft"
+   left_pad="8"
+   name="mouselook_head_angle_exact"
+   top_delta="0"
+   width="80" />
+  <text
+   enabled_control="AlchemyMouselookHeadAngles"
+   type="string"
+   length="1"
+   follows="left|top"
+   height="15"
+   layout="topleft"
+   left="78"
+   name="head_angle_influence_lbl"
+   top_pad="5"
+   width="170"
+   wrap="true">
+    Influence:
+  </text>
+  <slider
+   control_name="AlchemyMouselookHeadAngleInfluence"
+   enabled_control="AlchemyMouselookHeadAngles"
+   follows="left|top"
+   height="15"
+   increment="0.05"
+   layout="topleft"
+   left_pad="0"
+   max_val="1"
+   min_val="0"
+   name="head_angle_influence_slider"
+   show_text="false"
+   top_delta="0"
+   width="115" />
+  <spinner
+   control_name="AlchemyMouselookHeadAngleInfluence"
+   decimal_digits="2"
+   enabled_control="AlchemyMouselookHeadAngles"
+   follows="left|top"
+   height="20"
+   increment="0.05"
+   label=""
+   label_width="0"
+   layout="topleft"
+   left_pad="3"
+   max_val="1"
+   min_val="0"
+   name="head_angle_influence_spinner"
+   top_delta="-2"
+   width="50" />
+  <spinner
+   control_name="AlchemyMouselookHeadAngleRollClamp"
+   decimal_digits="0"
+   enabled_control="AlchemyMouselookHeadAngles"
+   follows="left|top"
+   height="20"
+   increment="1"
+   label="Roll"
+   label_width="30"
+   layout="topleft"
+   left="78"
+   max_val="180"
+   min_val="0"
+   name="head_angle_roll_clamp_spinner"
+   top_pad="3"
+   width="76" />
+  <spinner
+   control_name="AlchemyMouselookHeadAnglePitchClamp"
+   decimal_digits="0"
+   enabled_control="AlchemyMouselookHeadAngles"
+   follows="left|top"
+   height="20"
+   increment="1"
+   label="Pitch"
+   label_width="36"
+   layout="topleft"
+   left_pad="5"
+   max_val="180"
+   min_val="0"
+   name="head_angle_pitch_clamp_spinner"
+   top_delta="0"
+   width="82" />
+  <spinner
+   control_name="AlchemyMouselookHeadAngleYawClamp"
+   decimal_digits="0"
+   enabled_control="AlchemyMouselookHeadAngles"
+   follows="left|top"
+   height="20"
+   increment="1"
+   label="Yaw"
+   label_width="30"
+   layout="topleft"
+   left_pad="5"
+   max_val="180"
+   min_val="0"
+   name="head_angle_yaw_clamp_spinner"
+   top_delta="0"
+   width="76" />
+  <text
    type="string"
    length="1"
    follows="left|top"
@@ -222,4 +650,6 @@
    increment="16"
    name="iff_range_spinner"
    control_name="AlchemyMouselookIFFRange"/>
+   </panel>
+  </scroll_container>
 </panel>
