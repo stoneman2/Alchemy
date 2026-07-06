@@ -1075,6 +1075,16 @@ void LLVOAvatarSelf::restoreMeshData()
 //-----------------------------------------------------------------------------
 void LLVOAvatarSelf::updateAttachmentVisibility(U32 camera_mode)
 {
+    constexpr S32 NECK_ATTACHMENT_ID = 39;
+    static LLCachedControl<bool> use_mouselook_anti_clip(gSavedSettings, "AlchemyMouselookAntiClip", false);
+    static LLCachedControl<F32> anti_clip_strength(gSavedSettings, "AlchemyMouselookAntiClipStrength", 1.f);
+    static LLCachedControl<bool> hide_neck_attachments(gSavedSettings, "AlchemyMouselookHideNeckAttachments", false);
+    const bool mirror_pass = gPipeline.mHeroProbeManager.isMirrorPass();
+    const bool hide_neck_in_mouselook = use_mouselook_anti_clip &&
+                                        hide_neck_attachments &&
+                                        (F32)anti_clip_strength > 0.f &&
+                                        !mirror_pass;
+
     for (attachment_map_t::iterator iter = mAttachmentPoints.begin();
          iter != mAttachmentPoints.end();
          ++iter)
@@ -1099,10 +1109,11 @@ void LLVOAvatarSelf::updateAttachmentVisibility(U32 camera_mode)
             switch (camera_mode)
             {
                 case CAMERA_MODE_MOUSELOOK:
-                    if ((LLVOAvatar::sVisibleInFirstPerson && attachment->getVisibleInFirstPerson()) || gPipeline.mHeroProbeManager.isMirrorPass())
+                    if ((LLVOAvatar::sVisibleInFirstPerson && attachment->getVisibleInFirstPerson()) || mirror_pass)
                     {
 // [RLVa:KB] - Checked: RLVa-2.0.2
-                        attachment->setAttachmentVisibility(fRlvCanShowAttachment);
+                        const bool fAntiClipCanShowAttachment = !hide_neck_in_mouselook || iter->first != NECK_ATTACHMENT_ID;
+                        attachment->setAttachmentVisibility(fRlvCanShowAttachment && fAntiClipCanShowAttachment);
 // [/RLVa:KB]
 //                      attachment->setAttachmentVisibility(true);
                     }
