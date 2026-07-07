@@ -189,6 +189,11 @@ void LLFloaterPerformance::showAutoadjustmentsPanel()
     showSelectedPanel(mAutoadjustmentsPanel);
 }
 
+void LLFloaterPerformance::showSettingsPanel()
+{
+    showSelectedPanel(mSettingsPanel);
+}
+
 void LLFloaterPerformance::draw()
 {
     enableAutotuneWarning();

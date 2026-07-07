@@ -173,6 +173,8 @@ S32 LLPipeline::RenderShadowDetail;
 S32 LLPipeline::RenderShadowSplits;
 bool LLPipeline::RenderDeferredSSAO;
 F32 LLPipeline::RenderShadowResolutionScale;
+F32 LLPipeline::RenderShadowDistance;
+S32 LLPipeline::RenderShadowAlphaDetail;
 bool LLPipeline::RenderDelayCreation;
 bool LLPipeline::RenderAnimateRes;
 bool LLPipeline::FreezeTime;
@@ -530,6 +532,8 @@ void LLPipeline::init()
     connectRefreshCachedSettingsSafe("RenderShadowSplits");
     connectRefreshCachedSettingsSafe("RenderDeferredSSAO");
     connectRefreshCachedSettingsSafe("RenderShadowResolutionScale");
+    connectRefreshCachedSettingsSafe("RenderShadowDistance");
+    connectRefreshCachedSettingsSafe("RenderShadowAlphaDetail");
     connectRefreshCachedSettingsSafe("RenderDelayCreation");
     connectRefreshCachedSettingsSafe("RenderAnimateRes");
     connectRefreshCachedSettingsSafe("FreezeTime");
@@ -1137,6 +1141,8 @@ void LLPipeline::refreshCachedSettings()
     RenderShadowSplits = gSavedSettings.getS32("RenderShadowSplits");
     RenderDeferredSSAO = gSavedSettings.getBOOL("RenderDeferredSSAO");
     RenderShadowResolutionScale = gSavedSettings.getF32("RenderShadowResolutionScale");
+    RenderShadowDistance = gSavedSettings.getF32("RenderShadowDistance");
+    RenderShadowAlphaDetail = gSavedSettings.getS32("RenderShadowAlphaDetail");
     RenderDelayCreation = gSavedSettings.getBOOL("RenderDelayCreation");
     RenderAnimateRes = gSavedSettings.getBOOL("RenderAnimateRes");
     FreezeTime = gSavedSettings.getBOOL("FreezeTime");
@@ -10293,7 +10299,7 @@ glm::mat4 look(const LLVector3 pos, const LLVector3 dir, const LLVector3 up)
     return glm::make_mat4(ret);
 }
 
-void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& shadow_cam, LLCullResult& result, bool depth_clamp, bool do_cull)
+void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& shadow_cam, LLCullResult& result, bool depth_clamp, bool do_cull, S32 sun_shadow_split)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE; //LL_RECORD_BLOCK_TIME(FTM_SHADOW_RENDER);
     LL_PROFILE_GPU_ZONE("renderShadow");
@@ -10404,6 +10410,14 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
         renderGeomShadow(shadow_cam);
     }
 
+    S32 shadow_alpha_detail = llclamp(RenderShadowAlphaDetail, 0, 2);
+    static LLCachedControl<S32> shadow_alpha_cascade_limit(gSavedSettings, "RenderShadowAlphaCascadeLimit", 4);
+    S32 alpha_cascade_limit = llclamp((S32)shadow_alpha_cascade_limit, 1, 4);
+    if (sun_shadow_split >= alpha_cascade_limit)
+    {
+        shadow_alpha_detail = 0;
+    }
+    if (shadow_alpha_detail > 0)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("shadow alpha");
         LL_PROFILE_GPU_ZONE("shadow alpha");
@@ -10423,6 +10437,7 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
                 renderMaskedObjects(LLRenderPass::PASS_ALPHA_MASK, true, true, rigged);
             }
 
+            if (shadow_alpha_detail > 1)
             {
                 LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("shadow alpha blend");
                 LL_PROFILE_GPU_ZONE("shadow alpha blend");
@@ -10949,204 +10964,204 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
     up.normVec();
     at.normVec();
 
+        LLCamera main_camera = camera;
 
-    LLCamera main_camera = camera;
-
-    F32 near_clip = 0.f;
-    {
-        //get visible point cloud
-        static std::vector<LLVector3> fp;
-        fp.clear();
-
-        main_camera.calcAgentFrustumPlanes(main_camera.mAgentFrustum);
-
-        LLVector3 min,max;
-        getVisiblePointCloud(main_camera,min,max,fp);
-
-        if (fp.empty())
+        F32 near_clip = 0.f;
         {
-            if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
+            //get visible point cloud
+            static std::vector<LLVector3> fp;
+            fp.clear();
+
+            main_camera.calcAgentFrustumPlanes(main_camera.mAgentFrustum);
+
+            LLVector3 min,max;
+            getVisiblePointCloud(main_camera,min,max,fp);
+
+            if (fp.empty())
             {
-                mShadowCamera[0] = main_camera;
-                mShadowExtents[0][0] = min;
-                mShadowExtents[0][1] = max;
-
-                mShadowFrustPoints[0].clear();
-                mShadowFrustPoints[1].clear();
-                mShadowFrustPoints[2].clear();
-                mShadowFrustPoints[3].clear();
-            }
-            popRenderTypeMask();
-
-            if (!skip_avatar_update)
-            {
-                gAgentAvatarp->updateAttachmentVisibility(gAgentCamera.getCameraMode());
-            }
-
-            return;
-        }
-
-        //get good split distances for frustum
-        for (U32 i = 0; i < fp.size(); ++i)
-        {
-            glm::vec3 v(fp[i]);
-            v = mul_mat4_vec3(saved_view, v);
-            fp[i] = LLVector3(v);
-        }
-
-        min = fp[0];
-        max = fp[0];
-
-        //get camera space bounding box
-        for (U32 i = 1; i < fp.size(); ++i)
-        {
-            update_min_max(min, max, fp[i]);
-        }
-
-        near_clip    = llclamp(-max.mV[2], 0.01f, 4.0f);
-        F32 far_clip = llclamp(-min.mV[2]*2.f, 16.0f, 512.0f);
-
-        //far_clip = llmin(far_clip, 128.f);
-        far_clip = llmin(far_clip, camera.getFar());
-
-        F32 range = far_clip-near_clip;
-
-        LLVector3 split_exp = RenderShadowSplitExponent;
-
-        F32 da = 1.f-llmax( fabsf(lightDir*up), fabsf(lightDir*camera.getLeftAxis()) );
-
-        da = powf(da, split_exp.mV[2]);
-
-        F32 sxp = split_exp.mV[1] + (split_exp.mV[0]-split_exp.mV[1])*da;
-
-        for (U32 i = 0; i < 4; ++i)
-        {
-            F32 x = (F32)(i+1)/4.f;
-            x = powf(x, sxp);
-            mSunClipPlanes.mV[i] = near_clip+range*x;
-        }
-
-        mSunClipPlanes.mV[0] *= 1.25f; //bump back first split for transition padding
-    }
-
-    if (gCubeSnapshot)
-    { // stretch clip planes for reflection probe renders to reduce number of shadow passes
-        mSunClipPlanes.mV[1] = mSunClipPlanes.mV[2];
-        mSunClipPlanes.mV[2] = mSunClipPlanes.mV[3];
-        mSunClipPlanes.mV[3] *= 1.5f;
-    }
-
-
-    // convenience array of 4 near clip plane distances
-    F32 dist[] = { near_clip, mSunClipPlanes.mV[0], mSunClipPlanes.mV[1], mSunClipPlanes.mV[2], mSunClipPlanes.mV[3] };
-
-    if (mSunDiffuse == LLColor4::black)
-    { //sun diffuse is totally black shadows don't matter
-        skipRenderingShadows();
-    }
-    else
-    {
-        // RenderShadowCullMode 1: do the expensive octree cull ONCE against a frustum
-        // spanning every sun cascade, then have each cascade cheaply re-bucket the union's
-        // visible groups by its own frustum (bucketShadowCull) and build its own render
-        // map. Saves 3 of 4 octree walks per frame while each cascade still renders only
-        // its own slice -- GPU-neutral vs. per-cascade culling, so it helps CPU-bound
-        // targets without regressing GPU-bound ones. Disabled in cube snapshots. Default 0.
-        static LLCachedControl<S32> sShadowCullMode(gSavedSettings, "RenderShadowCullMode", 0);
-        bool have_union_cull = false;
-        static LLCullResult sUnionShadowResult;
-        if (sShadowCullMode() == 1 && !gCubeSnapshot)
-        {
-            // updateFrustumPlanes below seeds the frustum corners from the *current* GL
-            // matrices, and earlier setup in this function leaves them in a non-main-view
-            // state. Restore the saved (main-view) matrices first, as the cascade loop
-            // does each iteration, so the corner directions used below are correct.
-            set_current_modelview(saved_view);
-            set_current_projection(saved_proj);
-
-            LLCamera ucam = camera;
-            ucam.setFar(16.f);
-            LLViewerCamera::updateFrustumPlanes(ucam, false, false, true);
-
-            LLVector3 ueye = camera.getOrigin();
-            LLVector3* ufrust = ucam.mAgentFrustum;
-            LLVector3 upn = ucam.getAtAxis();
-            for (U32 i = 0; i < 4; i++)
-            {
-                LLVector3 delta = ufrust[i+4]-ueye;
-                delta += (ufrust[i+4]-ufrust[(i+2)%4+4])*0.05f;
-                delta.normVec();
-                F32 dp = delta*upn;
-                ufrust[i]   = ueye + (delta*dist[0]*0.75f)/dp;
-                ufrust[i+4] = ueye + (delta*dist[4]*1.25f)/dp;
-            }
-
-            {
-                glm::mat4 uview = look(camera.getOrigin(), lightDir, -up);
-
-                // AABB the 8 full-range frustum corners directly in light space. ufrust
-                // spans [dist[0], dist[4]] (built above), so this box is a guaranteed
-                // superset of every cascade. getVisiblePointCloud is NOT usable here: the
-                // far corners sit past the view far plane, so it clips the cloud down to
-                // the 4 near corners and the union collapses to a dot at the camera.
-                LLVector3 mn(mul_mat4_vec3(uview, glm::vec3(ufrust[0])));
-                LLVector3 mx = mn;
-                for (U32 i = 1; i < 8; i++)
+                if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
                 {
-                    LLVector3 p(mul_mat4_vec3(uview, glm::vec3(ufrust[i])));
-                    update_min_max(mn, mx, p);
+                    mShadowCamera[0] = main_camera;
+                    mShadowExtents[0][0] = min;
+                    mShadowExtents[0][1] = max;
+
+                    mShadowFrustPoints[0].clear();
+                    mShadowFrustPoints[1].clear();
+                    mShadowFrustPoints[2].clear();
+                    mShadowFrustPoints[3].clear();
+                }
+                popRenderTypeMask();
+
+                if (!skip_avatar_update)
+                {
+                    gAgentAvatarp->updateAttachmentVisibility(gAgentCamera.getCameraMode());
                 }
 
-                LLVector3 ucenter = (mn+mx)*0.5f;
+                return;
+            }
 
-                // Conservative ortho light-space projection bounding the whole point
-                // cloud. updateFrustumPlanes derives the cull frustum from the *current*
-                // GL modelview/projection, so set them here. Ortho is looser than the
-                // per-cascade perspective fit, so the result is a superset of every
-                // cascade frustum -- no dropped casters.
-                //
-                // Pad the depth range: with the sun near-overhead the light-space
-                // footprint is nearly planar (znear ~= zfar), which makes glm::ortho
-                // singular and updateFrustumPlanes unproject to NaN frustum corners --
-                // shadows then drop and flip with camera angle. The near plane is
-                // replaced by shadow_near_clip below and the far only needs to clear the
-                // receivers, so widening the depth range is always safe.
-                F32 zpad = llmax(mx.mV[0] - mn.mV[0], mx.mV[1] - mn.mV[1]) * 0.5f + 1.f;
-                glm::mat4 uproj = glm::ortho(mn.mV[0], mx.mV[0], mn.mV[1], mx.mV[1], -mx.mV[2] - zpad, -mn.mV[2] + zpad);
+            //get good split distances for frustum
+            for (U32 i = 0; i < fp.size(); ++i)
+            {
+                glm::vec3 v(fp[i]);
+                v = mul_mat4_vec3(saved_view, v);
+                fp[i] = LLVector3(v);
+            }
 
-                ucam.setOriginAndLookAt(ueye, up, ucenter);
-                ucam.setOrigin(0, 0, 0);
+            min = fp[0];
+            max = fp[0];
 
-                LLViewerCamera::sCurCameraID = LLViewerCamera::CAMERA_SUN_SHADOW0;
-                set_current_modelview(uview);
-                set_current_projection(uproj);
-                LLViewerCamera::updateFrustumPlanes(ucam, false, false, true);
-                ucam.getAgentPlane(LLCamera::AGENT_PLANE_NEAR).set(shadow_near_clip);
+            //get camera space bounding box
+            for (U32 i = 1; i < fp.size(); ++i)
+            {
+                update_min_max(min, max, fp[i]);
+            }
 
-                bool saved_shadow_render = LLPipeline::sShadowRender;
-                U32 saved_occlusion = sUseOcclusion;
-                LLPipeline::sShadowRender = true;
-                // Disable occlusion culling for the shadow cull exactly as renderShadow
-                // does: occlusion queries are main-camera and previous-frame based, so
-                // leaving them on wrongly culls casters hidden from the main view (their
-                // shadows still show) and flickers as the queries resolve frame to frame.
-                sUseOcclusion = 0;
-                // One octree walk for the whole sun shadow. No stateSort here -- each
-                // cascade re-buckets these visible groups and sorts its own render map.
-                updateCull(ucam, sUnionShadowResult);
-                sUseOcclusion = saved_occlusion;
-                LLPipeline::sShadowRender = saved_shadow_render;
+            near_clip    = llclamp(-max.mV[2], 0.01f, 4.0f);
+            F32 max_shadow_distance = llclamp(RenderShadowDistance, 16.f, 512.f);
+            F32 far_clip = llclamp(-min.mV[2]*2.f, 16.0f, max_shadow_distance);
 
-                // restore main matrices (the cascade loop sets its own each iteration)
+            //far_clip = llmin(far_clip, 128.f);
+            far_clip = llmin(far_clip, camera.getFar());
+
+            F32 range = far_clip-near_clip;
+
+            LLVector3 split_exp = RenderShadowSplitExponent;
+
+            F32 da = 1.f-llmax( fabsf(lightDir*up), fabsf(lightDir*camera.getLeftAxis()) );
+
+            da = powf(da, split_exp.mV[2]);
+
+            F32 sxp = split_exp.mV[1] + (split_exp.mV[0]-split_exp.mV[1])*da;
+
+            for (U32 i = 0; i < 4; ++i)
+            {
+                F32 x = (F32)(i+1)/4.f;
+                x = powf(x, sxp);
+                mSunClipPlanes.mV[i] = near_clip+range*x;
+            }
+
+            mSunClipPlanes.mV[0] *= 1.25f; //bump back first split for transition padding
+        }
+
+        if (gCubeSnapshot)
+        { // stretch clip planes for reflection probe renders to reduce number of shadow passes
+            mSunClipPlanes.mV[1] = mSunClipPlanes.mV[2];
+            mSunClipPlanes.mV[2] = mSunClipPlanes.mV[3];
+            mSunClipPlanes.mV[3] *= 1.5f;
+        }
+
+
+        // convenience array of 4 near clip plane distances
+        F32 dist[] = { near_clip, mSunClipPlanes.mV[0], mSunClipPlanes.mV[1], mSunClipPlanes.mV[2], mSunClipPlanes.mV[3] };
+
+        if (mSunDiffuse == LLColor4::black)
+        { //sun diffuse is totally black shadows don't matter
+            skipRenderingShadows();
+        }
+        else
+        {
+            // RenderShadowCullMode 1: do the expensive octree cull ONCE against a frustum
+            // spanning every sun cascade, then have each cascade cheaply re-bucket the union's
+            // visible groups by its own frustum (bucketShadowCull) and build its own render
+            // map. Saves 3 of 4 octree walks per frame while each cascade still renders only
+            // its own slice -- GPU-neutral vs. per-cascade culling, so it helps CPU-bound
+            // targets without regressing GPU-bound ones. Disabled in cube snapshots. Default 0.
+            static LLCachedControl<S32> sShadowCullMode(gSavedSettings, "RenderShadowCullMode", 0);
+            bool have_union_cull = false;
+            static LLCullResult sUnionShadowResult;
+            if (sShadowCullMode() == 1 && !gCubeSnapshot)
+            {
+                // updateFrustumPlanes below seeds the frustum corners from the *current* GL
+                // matrices, and earlier setup in this function leaves them in a non-main-view
+                // state. Restore the saved (main-view) matrices first, as the cascade loop
+                // does each iteration, so the corner directions used below are correct.
                 set_current_modelview(saved_view);
                 set_current_projection(saved_proj);
 
-                have_union_cull = true;
-            }
-        }
+                LLCamera ucam = camera;
+                ucam.setFar(16.f);
+                LLViewerCamera::updateFrustumPlanes(ucam, false, false, true);
 
-        for (S32 j = 0; j < (gCubeSnapshot ? 2 : 4); j++)
-        {
+                LLVector3 ueye = camera.getOrigin();
+                LLVector3* ufrust = ucam.mAgentFrustum;
+                LLVector3 upn = ucam.getAtAxis();
+                for (U32 i = 0; i < 4; i++)
+                {
+                    LLVector3 delta = ufrust[i+4]-ueye;
+                    delta += (ufrust[i+4]-ufrust[(i+2)%4+4])*0.05f;
+                    delta.normVec();
+                    F32 dp = delta*upn;
+                    ufrust[i]   = ueye + (delta*dist[0]*0.75f)/dp;
+                    ufrust[i+4] = ueye + (delta*dist[4]*1.25f)/dp;
+                }
+
+                {
+                    glm::mat4 uview = look(camera.getOrigin(), lightDir, -up);
+
+                    // AABB the 8 full-range frustum corners directly in light space. ufrust
+                    // spans [dist[0], dist[4]] (built above), so this box is a guaranteed
+                    // superset of every cascade. getVisiblePointCloud is NOT usable here: the
+                    // far corners sit past the view far plane, so it clips the cloud down to
+                    // the 4 near corners and the union collapses to a dot at the camera.
+                    LLVector3 mn(mul_mat4_vec3(uview, glm::vec3(ufrust[0])));
+                    LLVector3 mx = mn;
+                    for (U32 i = 1; i < 8; i++)
+                    {
+                        LLVector3 p(mul_mat4_vec3(uview, glm::vec3(ufrust[i])));
+                        update_min_max(mn, mx, p);
+                    }
+
+                    LLVector3 ucenter = (mn+mx)*0.5f;
+
+                    // Conservative ortho light-space projection bounding the whole point
+                    // cloud. updateFrustumPlanes derives the cull frustum from the *current*
+                    // GL modelview/projection, so set them here. Ortho is looser than the
+                    // per-cascade perspective fit, so the result is a superset of every
+                    // cascade frustum -- no dropped casters.
+                    //
+                    // Pad the depth range: with the sun near-overhead the light-space
+                    // footprint is nearly planar (znear ~= zfar), which makes glm::ortho
+                    // singular and updateFrustumPlanes unproject to NaN frustum corners --
+                    // shadows then drop and flip with camera angle. The near plane is
+                    // replaced by shadow_near_clip below and the far only needs to clear the
+                    // receivers, so widening the depth range is always safe.
+                    F32 zpad = llmax(mx.mV[0] - mn.mV[0], mx.mV[1] - mn.mV[1]) * 0.5f + 1.f;
+                    glm::mat4 uproj = glm::ortho(mn.mV[0], mx.mV[0], mn.mV[1], mx.mV[1], -mx.mV[2] - zpad, -mn.mV[2] + zpad);
+
+                    ucam.setOriginAndLookAt(ueye, up, ucenter);
+                    ucam.setOrigin(0, 0, 0);
+
+                    LLViewerCamera::sCurCameraID = LLViewerCamera::CAMERA_SUN_SHADOW0;
+                    set_current_modelview(uview);
+                    set_current_projection(uproj);
+                    LLViewerCamera::updateFrustumPlanes(ucam, false, false, true);
+                    ucam.getAgentPlane(LLCamera::AGENT_PLANE_NEAR).set(shadow_near_clip);
+
+                    bool saved_shadow_render = LLPipeline::sShadowRender;
+                    U32 saved_occlusion = sUseOcclusion;
+                    LLPipeline::sShadowRender = true;
+                    // Disable occlusion culling for the shadow cull exactly as renderShadow
+                    // does: occlusion queries are main-camera and previous-frame based, so
+                    // leaving them on wrongly culls casters hidden from the main view (their
+                    // shadows still show) and flickers as the queries resolve frame to frame.
+                    sUseOcclusion = 0;
+                    // One octree walk for the whole sun shadow. No stateSort here -- each
+                    // cascade re-buckets these visible groups and sorts its own render map.
+                    updateCull(ucam, sUnionShadowResult);
+                    sUseOcclusion = saved_occlusion;
+                    LLPipeline::sShadowRender = saved_shadow_render;
+
+                    // restore main matrices (the cascade loop sets its own each iteration)
+                    set_current_modelview(saved_view);
+                    set_current_projection(saved_proj);
+
+                    have_union_cull = true;
+                }
+            }
+
+            for (S32 j = 0; j < (gCubeSnapshot ? 2 : 4); j++)
+            {
             if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
             {
                 mShadowFrustPoints[j].clear();
@@ -11509,7 +11524,7 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                 {   // re-bucket the shared union cull down to this cascade's frustum
                     bucketShadowCull(sUnionShadowResult, shadow_cam, result[j]);
                 }
-                renderShadow(view[j], proj[j], shadow_cam, result[j], true, !have_union_cull);
+                renderShadow(view[j], proj[j], shadow_cam, result[j], true, !have_union_cull, j);
             }
 
             mRT->shadow[j].flush();

@@ -397,14 +397,39 @@ void LLDrawPoolAvatar::renderShadow(S32 pass)
         return;
     }
 
-    // Optionally skip the costlier avatar shadow passes (alpha blend is the most
-    // expensive and least visually important; alpha mask next). Default 2 = full.
-    static LLCachedControl<S32> avatar_shadow_detail(gSavedSettings, "RenderAvatarShadowDetail", 2);
-    if (pass == SHADOW_PASS_AVATAR_ALPHA_BLEND && avatar_shadow_detail() < 2)
+    static LLCachedControl<F32> avatar_shadow_distance(gSavedSettings, "RenderAvatarShadowDistance", 256.f);
+    F32 max_avatar_shadow_distance = llclamp((F32)avatar_shadow_distance, 0.f, 256.f);
+    if (max_avatar_shadow_distance <= 0.f)
     {
         return;
     }
-    if (pass == SHADOW_PASS_AVATAR_ALPHA_MASK && avatar_shadow_detail() < 1)
+    if (max_avatar_shadow_distance < 256.f)
+    {
+        LLVector3 camera_delta = avatarp->getRenderPosition() - LLViewerCamera::getInstance()->getOrigin();
+        if (camera_delta.lengthSquared() > max_avatar_shadow_distance * max_avatar_shadow_distance)
+        {
+            return;
+        }
+    }
+
+    static LLCachedControl<S32> avatar_shadow_max(gSavedSettings, "RenderAvatarShadowMax", 0);
+    S32 max_avatar_shadow_casters = llclamp((S32)avatar_shadow_max, 0, 64);
+    if (max_avatar_shadow_casters > 0
+        && !avatarp->isSelf()
+        && avatarp->getVisibilityRank() > (U32)(max_avatar_shadow_casters + 1))
+    {
+        return;
+    }
+
+    // Optionally skip the costlier avatar shadow passes (alpha blend is the most
+    // expensive and least visually important; alpha mask next). Default 2 = full.
+    static LLCachedControl<S32> avatar_shadow_detail(gSavedSettings, "RenderAvatarShadowDetail", 2);
+    S32 shadow_detail = avatar_shadow_detail();
+    if (pass == SHADOW_PASS_AVATAR_ALPHA_BLEND && shadow_detail < 2)
+    {
+        return;
+    }
+    if (pass == SHADOW_PASS_AVATAR_ALPHA_MASK && shadow_detail < 1)
     {
         return;
     }

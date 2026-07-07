@@ -1642,6 +1642,72 @@
             <key>Value</key>
             <integer>2</integer>
         </map>
+        <key>RenderAvatarRenderDistance</key>
+        <map>
+            <key>Comment</key>
+            <string>Maximum camera distance, in meters, for rendering avatars. Still capped by draw distance. Lower values improve crowded-region performance by hiding distant avatars earlier.</string>
+            <key>Persist</key>
+            <integer>1</integer>
+            <key>Type</key>
+            <string>F32</string>
+            <key>Value</key>
+            <real>256.0</real>
+        </map>
+        <key>RenderAvatarShadowDistance</key>
+        <map>
+            <key>Comment</key>
+            <string>Maximum camera distance, in meters, for avatar shadow casting. Avatars beyond this range still render normally but do not cast shadows. 0 disables avatar shadows.</string>
+            <key>Persist</key>
+            <integer>1</integer>
+            <key>Type</key>
+            <string>F32</string>
+            <key>Value</key>
+            <real>256.0</real>
+        </map>
+        <key>RenderAvatarShadowMax</key>
+        <map>
+            <key>Comment</key>
+            <string>Maximum number of nearby non-self avatars allowed to cast shadows. 0 means unlimited. Lower values improve crowded-region shadow performance.</string>
+            <key>Persist</key>
+            <integer>1</integer>
+            <key>Type</key>
+            <string>S32</string>
+            <key>Value</key>
+            <integer>0</integer>
+        </map>
+        <key>RenderShadowDistance</key>
+        <map>
+            <key>Comment</key>
+            <string>Maximum camera distance, in meters, covered by sun and moon shadow cascades. Beyond this range, surfaces do not receive sun or moon shadows. Lower values reduce shadow caster work and leave farther surfaces lit. Still capped by draw distance.</string>
+            <key>Persist</key>
+            <integer>1</integer>
+            <key>Type</key>
+            <string>F32</string>
+            <key>Value</key>
+            <real>512.0</real>
+        </map>
+        <key>RenderShadowAlphaDetail</key>
+        <map>
+            <key>Comment</key>
+            <string>Which non-avatar alpha object passes cast shadows. 0 = opaque only, 1 = alpha cutouts, 2 = full alpha including alpha blend. Lower values speed up alpha-heavy scenes but transparent or cutout surfaces may stop casting accurate shadows.</string>
+            <key>Persist</key>
+            <integer>1</integer>
+            <key>Type</key>
+            <string>S32</string>
+            <key>Value</key>
+            <integer>2</integer>
+        </map>
+        <key>RenderShadowAlphaCascadeLimit</key>
+        <map>
+            <key>Comment</key>
+            <string>Number of nearest sun and moon shadow cascades that include alpha object shadow passes. 4 means all cascades. Lower values skip expensive cutout and transparent object shadow passes in far cascades.</string>
+            <key>Persist</key>
+            <integer>1</integer>
+            <key>Type</key>
+            <string>S32</string>
+            <key>Value</key>
+            <integer>4</integer>
+        </map>
         <key>RenderShadowCullMode</key>
         <map>
             <key>Comment</key>

@@ -47,6 +47,7 @@ public:
     void showMainPanel();
     void hidePanels();
     void showAutoadjustmentsPanel();
+    void showSettingsPanel();
 
     void detachObject(const LLUUID& obj_id);
 

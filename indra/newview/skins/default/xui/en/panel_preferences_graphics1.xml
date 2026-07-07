@@ -244,6 +244,18 @@
       function="Pref.AutoAdjustments"/>
   </button>
 
+  <button
+   height="23"
+   label="Shadow performance settings"
+   layout="topleft"
+   left_pad="10"
+   name="ShadowPerformanceButton"
+   top_delta="0"
+   width="210">
+    <button.commit_callback
+      function="Pref.ShadowPerformance"/>
+  </button>
+
     <text
       type="string"
       length="1"

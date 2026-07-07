@@ -200,6 +200,7 @@ public:
     void onClickSpellChecker();
     void onClickRenderExceptions();
     void onClickAutoAdjustments();
+    void onClickShadowPerformance();
     void onClickAdvanced();
     void onClickScriptingPerfs();
     void applyUIColor(LLUICtrl* ctrl, const LLSD& param);

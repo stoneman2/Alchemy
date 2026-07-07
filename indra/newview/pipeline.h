@@ -328,7 +328,7 @@ public:
 
     void renderHighlight(const LLViewerObject* obj, F32 fade);
 
-    void renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& camera, LLCullResult& result, bool depth_clamp, bool do_cull = true);
+    void renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& camera, LLCullResult& result, bool depth_clamp, bool do_cull = true, S32 sun_shadow_split = -1);
     void renderSelectedFaces(const LLColor4& color);
     void renderHighlights();
     void renderDebug();
@@ -1013,6 +1013,8 @@ public:
     static S32 RenderShadowSplits;
     static bool RenderDeferredSSAO;
     static F32 RenderShadowResolutionScale;
+    static F32 RenderShadowDistance;
+    static S32 RenderShadowAlphaDetail;
     static bool RenderDelayCreation;
     static bool RenderAnimateRes;
     static bool FreezeTime;
